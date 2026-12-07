@@ -123,6 +123,7 @@ func TestUpdate(t *testing.T) {
 	gitDir := filepath.Join(home, ".dotfiles.git")
 	want := [][]string{
 		{"--git-dir", gitDir, "--work-tree", home, "fetch"},
+		{"--git-dir", gitDir, "--work-tree", home, "diff", "--no-renames", "--name-only", "--diff-filter=A", "-z", "HEAD", "@{u}"},
 		{"--git-dir", gitDir, "--work-tree", home, "rebase", "--autostash"},
 	}
 	require.Equal(t, want, got)
@@ -136,6 +137,7 @@ func TestSync(t *testing.T) {
 	gitDir := filepath.Join(home, ".dotfiles.git")
 	want := [][]string{
 		{"--git-dir", gitDir, "--work-tree", home, "fetch"},
+		{"--git-dir", gitDir, "--work-tree", home, "diff", "--no-renames", "--name-only", "--diff-filter=A", "-z", "HEAD", "@{u}"},
 		{"--git-dir", gitDir, "--work-tree", home, "rebase", "--autostash"},
 		{"--git-dir", gitDir, "--work-tree", home, "push"},
 	}

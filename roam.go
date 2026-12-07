@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -98,6 +99,12 @@ func (a *app) gitDir() string {
 	return filepath.Join(a.home, ".dotfiles.git")
 }
 
+func (a *app) gitOutput(ctx context.Context, args ...string) ([]byte, error) {
+	cmd := a.gitCommand(ctx, args...)
+	cmd.Stdin = bytes.NewReader(nil)
+	return cmd.Output()
+}
+
 func (a *app) run(ctx context.Context, args []string) error {
 	cmd := a.command()
 	cmd.SetArgs(args)
@@ -113,6 +120,27 @@ func (a *app) runGit(ctx context.Context, args ...string) error {
 	cmd.Stdout = a.stdout
 	cmd.Stderr = a.stderr
 	return cmd.Run()
+}
+
+func (a *app) runPreservingUntracked(ctx context.Context, candidates []string, gitArgs ...string) error {
+	paths := a.untrackedExisting(ctx, candidates)
+	if len(paths) == 0 {
+		return a.runGit(ctx, gitArgs...)
+	}
+	stash, err := stashUntracked(a.home, a.gitDir(), paths)
+	if err != nil {
+		return err
+	}
+	runErr := a.runGit(ctx, gitArgs...)
+	restoreErr := stash.restore()
+	if restoreErr != nil {
+		if runErr != nil {
+			_, _ = fmt.Fprintln(a.stderr, restoreErr)
+			return runErr
+		}
+		return restoreErr
+	}
+	return runErr
 }
 
 func (a *app) setup(ctx context.Context, repo, branch string) error {
@@ -167,11 +195,40 @@ func (a *app) syncCommand() *cobra.Command {
 	}
 }
 
+func (a *app) untrackedExisting(ctx context.Context, candidates []string) []string {
+	existing := existingFiles(a.home, candidates)
+	if len(existing) == 0 {
+		return nil
+	}
+	args := make([]string, 0, 3+len(existing))
+	args = append(args, "ls-files", "-z", "--")
+	args = append(args, existing...)
+	out, err := a.gitOutput(ctx, args...)
+	if err != nil {
+		return existing
+	}
+	tracked := make(map[string]struct{})
+	for _, p := range parseNullPaths(out) {
+		tracked[p] = struct{}{}
+	}
+	var untracked []string
+	for _, p := range existing {
+		if _, ok := tracked[p]; !ok {
+			untracked = append(untracked, p)
+		}
+	}
+	return untracked
+}
+
 func (a *app) update(ctx context.Context) error {
 	if err := a.runGit(ctx, "fetch"); err != nil {
 		return err
 	}
-	return a.runGit(ctx, "rebase", "--autostash")
+	out, err := a.gitOutput(ctx, "diff", "--no-renames", "--name-only", "--diff-filter=A", "-z", "HEAD", "@{u}")
+	if err != nil {
+		return a.runGit(ctx, "rebase", "--autostash")
+	}
+	return a.runPreservingUntracked(ctx, parseNullPaths(out), "rebase", "--autostash")
 }
 
 func (a *app) updateCommand() *cobra.Command {
