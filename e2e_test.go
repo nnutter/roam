@@ -32,6 +32,39 @@ func TestSetupEndToEnd(t *testing.T) {
 	require.Empty(t, stdout.String())
 }
 
+func TestSetupPreservesUntrackedFiles(t *testing.T) {
+	app, origin, runOriginGit := newEndToEndFixture(t)
+	timberDir := filepath.Join(origin, ".config", "timber")
+	require.NoError(t, os.MkdirAll(timberDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(timberDir, "config.toml"), []byte("remote = true\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(origin, ".testrc"), []byte("hello\n"), 0o644))
+	runOriginGit("add", ".config/timber/config.toml", ".testrc")
+	runOriginGit("commit", "-m", "Initial commit")
+
+	localTimberDir := filepath.Join(app.home, ".config", "timber")
+	require.NoError(t, os.MkdirAll(localTimberDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(localTimberDir, "config.toml"), []byte("local = true\n"), 0o644))
+
+	require.NoError(t, app.run(t.Context(), []string{"setup"}))
+
+	gotTimber, err := os.ReadFile(filepath.Join(localTimberDir, "config.toml"))
+	require.NoError(t, err)
+	assert.Equal(t, "local = true\n", string(gotTimber))
+
+	gotTestrc, err := os.ReadFile(filepath.Join(app.home, ".testrc"))
+	require.NoError(t, err)
+	assert.Equal(t, "hello\n", string(gotTestrc))
+
+	var stdout bytes.Buffer
+	app.stdout = &stdout
+	require.NoError(t, app.run(t.Context(), []string{"status", "--short"}))
+	assert.Equal(t, " M .config/timber/config.toml\n", stdout.String())
+
+	matches, err := filepath.Glob(filepath.Join(app.gitDir(), "roam-untracked-*"))
+	require.NoError(t, err)
+	assert.Empty(t, matches)
+}
+
 func TestSyncPreservesUntrackedFiles(t *testing.T) {
 	app, origin, runOriginGit := newEndToEndFixture(t)
 	require.NoError(t, os.WriteFile(filepath.Join(origin, ".bashrc"), []byte("base\n"), 0o644))

@@ -154,7 +154,11 @@ func (a *app) setup(ctx context.Context, repo, branch string) error {
 	if err := a.runGit(ctx, "remote", "add", "-f", "origin", origin); err != nil {
 		return err
 	}
-	return a.runGit(ctx, "checkout", branch)
+	out, err := a.gitOutput(ctx, "ls-tree", "-r", "--name-only", "-z", "origin/"+branch)
+	if err != nil {
+		return a.runGit(ctx, "checkout", branch)
+	}
+	return a.runPreservingUntracked(ctx, parseNullPaths(out), "checkout", branch)
 }
 
 func (a *app) setupCommand() *cobra.Command {
