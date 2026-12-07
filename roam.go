@@ -87,6 +87,13 @@ func (a *app) defaultRepo() string {
 	return a.user + "/dotfiles"
 }
 
+func (a *app) gitCommand(ctx context.Context, args ...string) *exec.Cmd {
+	cmdArgs := make([]string, 0, 4+len(args))
+	cmdArgs = append(cmdArgs, "--git-dir", a.gitDir(), "--work-tree", a.home)
+	cmdArgs = append(cmdArgs, args...)
+	return exec.CommandContext(ctx, a.git, cmdArgs...)
+}
+
 func (a *app) gitDir() string {
 	return filepath.Join(a.home, ".dotfiles.git")
 }
@@ -101,10 +108,7 @@ func (a *app) run(ctx context.Context, args []string) error {
 }
 
 func (a *app) runGit(ctx context.Context, args ...string) error {
-	cmdArgs := make([]string, 0, 4+len(args))
-	cmdArgs = append(cmdArgs, "--git-dir", a.gitDir(), "--work-tree", a.home)
-	cmdArgs = append(cmdArgs, args...)
-	cmd := exec.CommandContext(ctx, a.git, cmdArgs...)
+	cmd := a.gitCommand(ctx, args...)
 	cmd.Stdin = a.stdin
 	cmd.Stdout = a.stdout
 	cmd.Stderr = a.stderr
