@@ -25,6 +25,7 @@ func TestSetupDefaultFlags(t *testing.T) {
 		{"--git-dir", gitDir, "--work-tree", home, "init"},
 		{"--git-dir", gitDir, "--work-tree", home, "config", "status.showUntrackedFiles", "no"},
 		{"--git-dir", gitDir, "--work-tree", home, "remote", "add", "-f", "origin", "git@github.com:tester/dotfiles.git"},
+		{"--git-dir", gitDir, "--work-tree", home, "ls-tree", "-r", "--name-only", "-z", "origin/master"},
 		{"--git-dir", gitDir, "--work-tree", home, "checkout", "master"},
 	}
 	require.Equal(t, want, got)
@@ -68,6 +69,7 @@ func TestSetupCustomFlags(t *testing.T) {
 				{"--git-dir", gitDir, "--work-tree", home, "init"},
 				{"--git-dir", gitDir, "--work-tree", home, "config", "status.showUntrackedFiles", "no"},
 				{"--git-dir", gitDir, "--work-tree", home, "remote", "add", "-f", "origin", origin},
+				{"--git-dir", gitDir, "--work-tree", home, "ls-tree", "-r", "--name-only", "-z", "origin/" + tt.branch},
 				{"--git-dir", gitDir, "--work-tree", home, "checkout", tt.branch},
 			}
 			require.Equal(t, want, got)
@@ -123,6 +125,7 @@ func TestUpdate(t *testing.T) {
 	gitDir := filepath.Join(home, ".dotfiles.git")
 	want := [][]string{
 		{"--git-dir", gitDir, "--work-tree", home, "fetch"},
+		{"--git-dir", gitDir, "--work-tree", home, "diff", "--no-renames", "--name-only", "--diff-filter=A", "-z", "HEAD", "@{u}"},
 		{"--git-dir", gitDir, "--work-tree", home, "rebase", "--autostash"},
 	}
 	require.Equal(t, want, got)
@@ -136,6 +139,7 @@ func TestSync(t *testing.T) {
 	gitDir := filepath.Join(home, ".dotfiles.git")
 	want := [][]string{
 		{"--git-dir", gitDir, "--work-tree", home, "fetch"},
+		{"--git-dir", gitDir, "--work-tree", home, "diff", "--no-renames", "--name-only", "--diff-filter=A", "-z", "HEAD", "@{u}"},
 		{"--git-dir", gitDir, "--work-tree", home, "rebase", "--autostash"},
 		{"--git-dir", gitDir, "--work-tree", home, "push"},
 	}
