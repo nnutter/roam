@@ -24,7 +24,9 @@ func TestSetupDefaultFlags(t *testing.T) {
 	want := [][]string{
 		{"--git-dir", gitDir, "--work-tree", home, "init"},
 		{"--git-dir", gitDir, "--work-tree", home, "config", "status.showUntrackedFiles", "no"},
-		{"--git-dir", gitDir, "--work-tree", home, "remote", "add", "-f", "origin", "git@github.com:tester/dotfiles.git"},
+		{"--git-dir", gitDir, "--work-tree", home, "remote"},
+		{"--git-dir", gitDir, "--work-tree", home, "remote", "add", "origin", "git@github.com:tester/dotfiles.git"},
+		{"--git-dir", gitDir, "--work-tree", home, "fetch", "origin"},
 		{"--git-dir", gitDir, "--work-tree", home, "ls-tree", "-r", "--name-only", "-z", "origin/master"},
 		{"--git-dir", gitDir, "--work-tree", home, "checkout", "master"},
 	}
@@ -68,7 +70,9 @@ func TestSetupCustomFlags(t *testing.T) {
 			want := [][]string{
 				{"--git-dir", gitDir, "--work-tree", home, "init"},
 				{"--git-dir", gitDir, "--work-tree", home, "config", "status.showUntrackedFiles", "no"},
-				{"--git-dir", gitDir, "--work-tree", home, "remote", "add", "-f", "origin", origin},
+				{"--git-dir", gitDir, "--work-tree", home, "remote"},
+				{"--git-dir", gitDir, "--work-tree", home, "remote", "add", "origin", origin},
+				{"--git-dir", gitDir, "--work-tree", home, "fetch", "origin"},
 				{"--git-dir", gitDir, "--work-tree", home, "ls-tree", "-r", "--name-only", "-z", "origin/" + tt.branch},
 				{"--git-dir", gitDir, "--work-tree", home, "checkout", tt.branch},
 			}

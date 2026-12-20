@@ -13,7 +13,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const defaultBranch = "master"
+const (
+	defaultBranch = "master"
+	defaultRemote = "origin"
+)
 
 type app struct {
 	home   string
@@ -88,6 +91,13 @@ func (a *app) defaultRepo() string {
 	return a.user + "/dotfiles"
 }
 
+func (a *app) ensureRemote(ctx context.Context, name, url string) error {
+	if a.hasRemote(ctx, name) {
+		return a.runGit(ctx, "remote", "set-url", name, url)
+	}
+	return a.runGit(ctx, "remote", "add", name, url)
+}
+
 func (a *app) gitCommand(ctx context.Context, args ...string) *exec.Cmd {
 	cmdArgs := make([]string, 0, 4+len(args))
 	cmdArgs = append(cmdArgs, "--git-dir", a.gitDir(), "--work-tree", a.home)
@@ -103,6 +113,19 @@ func (a *app) gitOutput(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := a.gitCommand(ctx, args...)
 	cmd.Stdin = bytes.NewReader(nil)
 	return cmd.Output()
+}
+
+func (a *app) hasRemote(ctx context.Context, name string) bool {
+	out, err := a.gitOutput(ctx, "remote")
+	if err != nil {
+		return false
+	}
+	for line := range bytes.SplitSeq(out, []byte{'\n'}) {
+		if string(bytes.TrimRight(line, "\r")) == name {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) run(ctx context.Context, args []string) error {
@@ -151,10 +174,13 @@ func (a *app) setup(ctx context.Context, repo, branch string) error {
 		return err
 	}
 	origin := "git@github.com:" + repo + ".git"
-	if err := a.runGit(ctx, "remote", "add", "-f", "origin", origin); err != nil {
+	if err := a.ensureRemote(ctx, defaultRemote, origin); err != nil {
 		return err
 	}
-	out, err := a.gitOutput(ctx, "ls-tree", "-r", "--name-only", "-z", "origin/"+branch)
+	if err := a.runGit(ctx, "fetch", defaultRemote); err != nil {
+		return err
+	}
+	out, err := a.gitOutput(ctx, "ls-tree", "-r", "--name-only", "-z", defaultRemote+"/"+branch)
 	if err != nil {
 		return a.runGit(ctx, "checkout", branch)
 	}
