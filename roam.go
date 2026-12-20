@@ -111,6 +111,7 @@ func (a *app) gitDir() string {
 
 func (a *app) gitOutput(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := a.gitCommand(ctx, args...)
+	cmd.Dir = a.home
 	cmd.Stdin = bytes.NewReader(nil)
 	return cmd.Output()
 }
